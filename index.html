@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ChainFlow 供应链优化智能体</title>
+<style>
+  :root {
+    --bg: #0a0e17;
+    --bg2: #0f1522;
+    --card: #131a2a;
+    --card2: #182135;
+    --border: #1f2b42;
+    --text: #e8edf5;
+    --text2: #8b98ad;
+    --cyan: #00D4FF;
+    --cyan-dim: rgba(0,212,255,.12);
+    --green: #2dd4a7;
+    --amber: #ffb84d;
+    --red: #ff6b6b;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    position: sticky; top: 0; z-index: 10;
+  }
+  .logo {
+    width: 40px; height: 40px; border-radius: 10px;
+    background: linear-gradient(135deg, #00D4FF22, #00D4FF05);
+    border: 1px solid rgba(0,212,255,.4);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+  .title-wrap h1 { font-size: 17px; font-weight: 600; letter-spacing:.5px; }
+  .title-wrap p { font-size: 12px; color: var(--text2); margin-top: 2px; }
+  .status {
+    margin-left: auto;
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; color: var(--text2);
+    background: var(--card); border: 1px solid var(--border);
+    padding: 6px 14px; border-radius: 20px;
+  }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--green);
+    animation: breathe 2.4s ease-in-out infinite;
+  }
+  @keyframes breathe { 0%,100%{opacity:1; box-shadow:0 0 6px var(--green);} 50%{opacity:.35; box-shadow:none;} }
+
+  nav {
+    display: flex; gap: 8px; padding: 12px 24px 0;
+    background: var(--bg2); border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+  }
+  nav button {
+    background: transparent; border: none; color: var(--text2);
+    padding: 10px 18px; font-size: 14px; cursor: pointer;
+    border-bottom: 2px solid transparent; white-space: nowrap;
+    transition: color .2s;
+    font-family: inherit;
+  }
+  nav button:hover { color: var(--text); }
+  nav button.active { color: var(--cyan); border-bottom-color: var(--cyan); }
+
+  main { flex: 1; display: flex; flex-direction: column; max-width: 960px; width: 100%; margin: 0 auto; padding: 20px 20px 0; }
+  .page { display: none; flex: 1; }
+  .page.active { display: flex; flex-direction: column; }
+
+  /* ===== Chat ===== */
+  #chatLog { flex: 1; overflow-y: auto; padding: 10px 4px 20px; display: flex; flex-direction: column; gap: 16px; }
+  .msg { display: flex; gap: 12px; animation: slideIn .35s cubic-bezier(.34,1.56,.64,1); }
+  @keyframes slideIn { from { opacity:0; transform: translateX(-24px);} to { opacity:1; transform:none;} }
+  .msg.user { flex-direction: row-reverse; animation-name: slideInR; }
+  @keyframes slideInR { from { opacity:0; transform: translateX(24px);} to { opacity:1; transform:none;} }
+  .avatar {
+    width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-size: 16px;
+  }
+  .msg.bot .avatar { background: var(--cyan-dim); border: 1px solid rgba(0,212,255,.35); }
+  .msg.user .avatar { background: var(--card2); border: 1px solid var(--border); }
+  .bubble {
+    max-width: 78%; border-radius: 12px; padding: 14px 16px;
+    font-size: 14px; line-height: 1.75;
+  }
+  .msg.bot .bubble { background: var(--card); border: 1px solid var(--border); }
+  .msg.user .bubble { background: #1a3a5c; border: 1px solid #24486e; }
+  .bubble h3 { font-size: 15px; color: var(--cyan); margin-bottom: 8px; }
+  .bubble .hl { color: var(--cyan); font-weight: 600; }
+  .bubble .tag {
+    display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 4px;
+    background: var(--cyan-dim); color: var(--cyan); margin-right: 6px;
+  }
+  .bubble ul { margin: 8px 0 4px 18px; }
+  .bubble li { margin-bottom: 5px; }
+  .bubble .formula {
+    background: var(--bg2); border: 1px solid var(--border); border-left: 3px solid var(--cyan);
+    border-radius: 6px; padding: 8px 12px; margin: 8px 0; font-family: Consolas,monospace;
+    font-size: 13px; color: var(--cyan);
+  }
+  .bubble .actions { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); }
+  .bubble .actions b { color: var(--amber); font-size: 13px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 4px 14px; }
+  .chip {
+    background: var(--card); border: 1px solid var(--border); color: var(--text2);
+    font-size: 12.5px; padding: 7px 14px; border-radius: 18px; cursor: pointer;
+    transition: all .2s; font-family: inherit;
+  }
+  .chip:hover { border-color: var(--cyan); color: var(--cyan); }
+
+  .inputBar {
+    display: flex; gap: 10px; padding: 14px 0 20px;
+    border-top: 1px solid var(--border);
+  }
+  .inputBar input {
+    flex: 1; background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 13px 16px; color: var(--text); font-size: 14px;
+    outline: none; font-family: inherit; transition: border .2s;
+  }
+  .inputBar input:focus { border-color: var(--cyan); }
+  .inputBar button {
+    background: var(--cyan); color: #00252e; border: none; border-radius: 10px;
+    padding: 0 26px; font-size: 14px; font-weight: 600; cursor: pointer;
+    font-family: inherit; transition: transform .15s;
+  }
+  .inputBar button:hover { transform: translateY(-1px); }
+
+  .typing { display: inline-flex; gap: 4px; padding: 4px 0; }
+  .typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); animation: blink 1.2s infinite; }
+  .typing i:nth-child(2){ animation-delay:.2s } .typing i:nth-child(3){ animation-delay:.4s }
+  @keyframes blink { 0%,80%,100%{opacity:.2} 40%{opacity:1} }
+
+  /* ===== Tools ===== */
+  .tools-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(280px,1fr)); gap: 16px; padding-bottom: 30px; }
+  .tool-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 18px; transition: border .2s, transform .2s;
+    animation: slideIn .4s cubic-bezier(.34,1.56,.64,1) backwards;
+  }
+  .tool-card:hover { border-color: rgba(0,212,255,.5); transform: translateY(-2px); }
+  .tool-card h3 { font-size: 15px; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+  .tool-card h3 .ico { color: var(--cyan); }
+  .tool-card .desc { font-size: 12.5px; color: var(--text2); margin-bottom: 14px; line-height: 1.6; }
+  .field { margin-bottom: 10px; }
+  .field label { display: block; font-size: 12px; color: var(--text2); margin-bottom: 4px; }
+  .field input {
+    width: 100%; background: var(--bg2); border: 1px solid var(--border); border-radius: 7px;
+    padding: 9px 11px; color: var(--text); font-size: 13px; outline: none; font-family: inherit;
+  }
+  .field input:focus { border-color: var(--cyan); }
+  .tool-card button {
+    width: 100%; background: var(--cyan-dim); color: var(--cyan); border: 1px solid rgba(0,212,255,.4);
+    border-radius: 8px; padding: 10px; font-size: 13px; font-weight: 600; cursor: pointer;
+    font-family: inherit; margin-top: 4px; transition: background .2s;
+  }
+  .tool-card button:hover { background: rgba(0,212,255,.22); }
+  .result {
+    margin-top: 12px; background: var(--bg2); border: 1px solid var(--border);
+    border-left: 3px solid var(--cyan); border-radius: 7px; padding: 12px 14px;
+    font-size: 13px; line-height: 1.8; display: none;
+  }
+  .result .num { color: var(--cyan); font-size: 20px; font-weight: 700; font-family: Consolas,monospace; }
+  .result .sub { color: var(--text2); font-size: 12px; }
+
+  .page-intro { padding: 6px 4px 18px; }
+  .page-intro h2 { font-size: 18px; margin-bottom: 6px; }
+  .page-intro h2 span { color: var(--cyan); }
+  .page-intro p { font-size: 13px; color: var(--text2); line-height: 1.7; }
+
+  footer {
+    text-align: center; padding: 16px; font-size: 11.5px; color: var(--text2);
+    border-top: 1px solid var(--border); margin-top: 20px;
+  }
+  footer .hl { color: var(--cyan); }
+
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+
+  @media (max-width: 640px) {
+    main { padding: 14px 12px 0; }
+    .bubble { max-width: 88%; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">⚡</div>
+  <div class="title-wrap">
+    <h1>ChainFlow <span style="color:var(--cyan)">供应链优化智能体</span></h1>
+    <p>库存 · 采购 · 计划 · 物流 · 供应商管理 · 数字化转型</p>
+  </div>
+  <div class="status"><span class="dot"></span>智能体在线</div>
+</header>
+
+<nav>
+  <button class="active" data-page="chat">💬 智能对话</button>
+  <button data-page="tools">🧮 决策计算器</button>
+  <button data-page="diag">📋 供应链诊断</button>
+</nav>
+
+<main>
+  <!-- ===== Chat Page ===== -->
+  <div class="page active" id="page-chat">
+    <div id="chatLog"></div>
+    <div class="chips" id="chips"></div>
+    <div class="inputBar">
+      <input id="chatInput" type="text" placeholder="输入供应链问题，例如：如何降低库存？ / 什么是牛鞭效应？ / 帮我算EOQ" autocomplete="off">
+      <button onclick="send()">发送</button>
+    </div>
+  </div>
+
+  <!-- ===== Tools Page ===== -->
+  <div class="page" id="page-tools">
+    <div class="page-intro">
+      <h2>供应链<span>决策计算器</span></h2>
+      <p>基于经典运筹学与库存管理模型，输入参数即可获得量化决策依据。所有计算在本地浏览器完成。</p>
+    </div>
+    <div class="tools-grid">
+
+      <div class="tool-card">
+        <h3><span class="ico">📦</span>经济订货批量 EOQ</h3>
+        <div class="desc">平衡订货成本与持有成本，求解总成本最低的单次订货量。</div>
+        <div class="field"><label>年需求量 D（件）</label><input id="eoqD" type="number" value="12000"></div>
+        <div class="field"><label>单次订货成本 S（元）</label><input id="eoqS" type="number" value="350"></div>
+        <div class="field"><label>单件年持有成本 H（元）</label><input id="eoqH" type="number" value="12"></div>
+        <button onclick="calcEOQ()">计算</button>
+        <div class="result" id="rEOQ"></div>
+      </div>
+
+      <div class="tool-card">
+        <h3><span class="ico">🛡️</span>安全库存</h3>
+        <div class="desc">基于服务水平与需求/提前期波动，确定缓冲库存量。</div>
+        <div class="field"><label>服务水平</label>
+          <select id="ssZ" style="width:100%;background:var(--bg2);border:1px solid var(--border);border-radius:7px;padding:9px 11px;color:var(--text);font-size:13px;outline:none;font-family:inherit;">
+            <option value="1.28">90% (z=1.28)</option>
+            <option value="1.65" selected>95% (z=1.65)</option>
+            <option value="2.33">99% (z=2.33)</option>
+            <option value="3.09">99.9% (z=3.09)</option>
+          </select>
+        </div>
+        <div class="field"><label>需求标准差 σ（件/期）</label><input id="ssSd" type="number" value="120"></div>
+        <div class="field"><label>提前期 L（期）</label><input id="ssL" type="number" value="2"></div>
+        <button onclick="calcSS()">计算</button>
+        <div class="result" id="rSS"></div>
+      </div>
+
+      <div class="tool-card">
+        <h3><span class="ico">🔄</span>再订货点 ROP</h3>
+        <div class="desc">库存降至该点时触发补货订单，含安全库存。</div>
+        <div class="field"><label>平均期需求 d（件）</label><input id="ropD" type="number" value="800"></div>
+        <div class="field"><label>提前期 L（期）</label><input id="ropL" type="number" value="2"></div>
+        <div class="field"><label>安全库存 SS（件）</label><input id="ropSS" type="number" value="280"></div>
+        <button onclick="calcROP()">计算</button>
+        <div class="result" id="rROP"></div>
+      </div>
+
+      <div class="tool-card">
+        <h3><span class="ico">📊</span>库存周转分析</h3>
+        <div class="desc">衡量库存运营效率，识别呆滞库存风险。</div>
+        <div class="field"><label>年销货成本 COGS（万元）</label><input id="ivC" type="number" value="3600"></div>
+        <div class="field"><label>平均库存（万元）</label><input id="ivI" type="number" value="600"></div>
+        <button onclick="calcTurn()">计算</button>
+        <div class="result" id="rIV"></div>
+      </div>
+
+      <div class="tool-card">
+        <h3><span class="ico">🏆</span>供应商加权评分</h3>
+        <div class="desc">多维度加权打分，量化供应商综合竞争力。</div>
+        <div class="field"><label>质量得分（0-100，权重30%）</label><input id="svQ" type="number" value="92"></div>
+        <div class="field"><label>价格得分（0-100，权重25%）</label><input id="svP" type="number" value="80"></div>
+        <div class="field"><label>交付得分（0-100，权重25%）</label><input id="svD" type="number" value="85"></div>
+        <div class="field"><label>服务得分（0-100，权重20%）</label><input id="svS" type="number" value="90"></div>
+        <button onclick="calcSV()">计算</button>
+        <div class="result" id="rSV"></div>
+      </div>
+
+      <div class="tool-card">
+        <h3><span class="ico">📈</span>移动平均预测</h3>
+        <div class="desc">基于近 N 期历史需求的简单预测模型。</div>
+        <div class="field"><label>近几期需求（逗号分隔）</label><input id="maV" type="text" value="950, 1020, 880, 1100, 1050"></div>
+        <div class="field"><label>期数 N</label><input id="maN" type="number" value="3"></div>
+        <button onclick="calcMA()">计算</button>
+        <div class="result" id="rMA"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ===== Diagnosis Page ===== -->
+  <div class="page" id="page-diag">
+    <div class="page-intro">
+      <h2>供应链<span>健康度诊断</span></h2>
+      <p>回答 4 个关键问题，智能体将生成针对性优化建议报告（行业基准 + 改进方向 + 落地路径）。</p>
+    </div>
+    <div id="diagArea" style="padding-bottom:30px;"></div>
+  </div>
+</main>
+
+<footer>ChainFlow 供应链优化智能体 · Powered by <span class="hl">Supply Chain Intelligence</span> · 库存优化 / 供应商管理 / S&OP / 数字化转型</footer>
+
+<script>
+/* ================= 知识库 ================= */
+const KB = [
+  {
+    key: ["库存", "降低库存", "库存高", "呆滞", "积压"],
+    title: "库存优化策略",
+    html: `
+      <p>库存优化是供应链降本最直接的抓手，通常可释放 <span class="hl">15%-30%</span> 的库存资金占用。核心框架：</p>
+      <ul>
+        <li><span class="tag">分类</span><span class="hl">ABC-XYZ 分类</span>：按价值（ABC）× 需求稳定性（XYZ）切分为 9 格矩阵，差异化设定服务水平与补货策略</li>
+        <li><span class="tag">策略</span>A类物料：日补货 + 高频盘点；C类：周期性批量补货，降低管理成本</li>
+        <li><span class="tag">参数</span>用 EOQ + 安全库存模型替代经验值，按 SKU 动态更新参数</li>
+        <li><span class="tag">治理</span>建立呆滞库存月度评审机制（E&O 评审），超过 180 天未动用即触发处置流程</li>
+      </ul>
+      <div class="formula">安全库存 SS = z × σ_d × √L　　（z 由服务水平决定）</div>
+      <div class="actions"><b>建议动作：</b>先做全 SKU 的 ABC-XYZ 分层，再对 A 类物料重算安全库存参数，通常 3 个月内见效。</div>`
+  },
+  {
+    key: ["牛鞭", "bullwhip", "需求放大"],
+    title: "牛鞭效应（Bullwhip Effect）",
+    html: `
+      <p>需求信息沿供应链向上游传递时被逐级放大，导致上游库存冗余与产能震荡。四大成因与对策：</p>
+      <ul>
+        <li><span class="tag">信息扭曲</span>零售商基于订单而非真实销量预测 → 对策：<span class="hl">共享 POS 终端数据</span>，CPFR 协同计划</li>
+        <li><span class="tag">批量订货</span> → 对策：小批量高频次补货，或由供应商管理库存（<span class="hl">VMI</span>）</li>
+        <li><span class="tag">价格波动</span>促销导致囤货 → 对策：<span class="hl">天天平价（EDLP）</span>策略，减少促销性订货</li>
+        <li><span class="tag">短缺博弈</span>配给期夸大订单 → 对策：按历史销量而非订单量分配</li>
+      </ul>
+      <div class="actions"><b>建议动作：</b>与核心客户建立周度销量数据共享机制，用真实需求信号替代订单信号驱动预测。</div>`
+  },
+  {
+    key: ["S&OP", "销售与运营", "产销协同", "计划体系"],
+    title: "S&OP 销售与运营计划",
+    html: `
+      <p>S&OP 是平衡需求与供应的<span class="hl">月度决策流程</span>，成熟实施企业库存周转平均提升 <span class="hl">20%+</span>，交付履约率提升 5-10 个百分点。</p>
+      <ul>
+        <li><span class="tag">Step1</span>需求评审：分品类/渠道汇总基线预测 + 假设条件</li>
+        <li><span class="tag">Step2</span>供应评审：产能、物料、瓶颈资源约束识别</li>
+        <li><span class="tag">Step3</span>产供销预平衡：识别缺口与权衡方案（含财务模拟）</li>
+        <li><span class="tag">Step4</span>高层决策会：解决升级议题，锁定单一运营计划</li>
+      </ul>
+      <div class="formula">成熟度路径：手工 Excel → 标准流程 → 集成计划（IBP）→ 差异化 S&OP</div>
+      <div class="actions"><b>建议动作：</b>从 1 个品类试点，先跑通月度节奏，再谈系统工具（SAP IBP / Kinaxis）。</div>`
+  },
+  {
+    key: ["供应商", "寻源", "采购策略", "供应商评估", "寻源策略"],
+    title: "供应商管理与采购策略",
+    html: `
+      <p>采购成本通常占制造企业营收的 <span class="hl">50%-70%</span>，供应商管理是供应链竞争力的核心。</p>
+      <ul>
+        <li><span class="tag">分类</span>按「供应风险 × 采购额」四象限：战略型（深度协同）、杠杆型（充分竞价）、瓶颈型（保供优先）、常规型（简化流程）</li>
+        <li><span class="tag">评估</span>供应商记分卡：质量（30%）+ 价格（25%）+ 交付（25%）+ 服务/技术（20%）</li>
+        <li><span class="tag">降本</span>阶梯：商务谈判 → 规格优化/标准化 → 流程数字化 → 应需设计（DTC）/ 联合降本</li>
+        <li><span class="tag">风控</span>单一来源物料建立双源（Dual Sourcing）与安全产能协议</li>
+      </ul>
+      <div class="actions"><b>建议动作：</b>先完成支出分析（Spend Analysis）摸清家底，再对 Top 20 供应商建立季度记分卡评审。</div>`
+  },
+  {
+    key: ["物流", "仓网", "网络优化", "配送", "运输"],
+    title: "物流网络优化",
+    html: `
+      <p>物流网络设计的核心是在<span class="hl">服务水平与总成本</span>之间找最优平衡。</p>
+      <ul>
+        <li><span class="tag">建模</span>确定性网络模型：节点选址 + 库存部署 + 运输路径联合优化</li>
+        <li><span class="tag">库存</span>仓库数量与服务半径的权衡：仓库每翻一倍，安全库存约需增加 <span class="hl">√2 倍</span>（平方根法则）</li>
+        <li><span class="tag">运输</span>整车（FTL）vs 零担（LTL）vs 快递的经济批量切换点分析；干线+前置仓两级网络</li>
+        <li><span class="tag">指标</span>单均履约成本、准时交付率（OTD）、仓内人效（件/人时）</li>
+      </ul>
+      <div class="formula">总物流成本 = 运输成本 + 仓储成本 + 库存持有成本 + 缺货损失</div>
+      <div class="actions"><b>建议动作：</b>用「重心法 + 情景模拟」评估当前仓网，重点检验 2PL/3PL 混合模式的成本结构。</div>`
+  },
+  {
+    key: ["预测", "需求计划", "forecast", "预测准确率"],
+    title: "需求预测方法",
+    html: `
+      <p>预测永远不准，目标是<span class="hl">可控的不准</span>。行业基准：SKU 级月度预测准确率（1-MAPE）通常在 60%-80%。</p>
+      <ul>
+        <li><span class="tag">定量</span>移动平均 / 指数平滑（Holt-Winters 处理趋势与季节性）/ ARIMA / 机器学习（LightGBM 多变量）</li>
+        <li><span class="tag">定性</span>新品与长尾用市场情报、类比法、专家评审（Delphi）补充</li>
+        <li><span class="tag">分层</span>「大石头」关键 SKU 人工调优 + 长尾自动预测，人机结合效率最高</li>
+        <li><span class="tag">考核</span>预测偏差（Bias）与准确率（MAPE）双指标，驱动预测责任到销售/计划</li>
+      </ul>
+      <div class="formula">MAPE = 平均(|实际-预测|/实际) × 100%　　准确率 = 1 - MAPE</div>
+      <div class="actions"><b>建议动作：</b>建立预测准确率月度追踪看板，先测现状基线，再针对 Top SKU 做分层预测改进。</div>`
+  },
+  {
+    key: ["数字孪生", "仿真", "digital twin", "供应链数字化", "可视化"],
+    title: "数字孪生与供应链数字化",
+    html: `
+      <p>供应链数字孪生 = 物理供应链的<span class="hl">实时镜像模型</span>，支持情景模拟与压力测试。</p>
+      <ul>
+        <li><span class="tag">层次</span>L1 数据可视化（控制塔）→ L2 描述性分析（预警）→ L3 预测性（风险预判）→ L4 处方性（自动决策）</li>
+        <li><span class="tag">数据</span>主数据治理（物料/供应商/客户）是前提，垃圾进垃圾出</li>
+        <li><span class="tag">场景</span>需求激增情景模拟、断供影响传播分析、库存部署 what-if、产能瓶颈推演</li>
+        <li><span class="tag">路径</span>先建「单一数据源 + 控制塔」，再叠加仿真优化，避免一步到位的大平台陷阱</li>
+      </ul>
+      <div class="actions"><b>建议动作：</b>从 1 个高价值场景切入（如断供预警），6-8 周出 MVP，用业务价值换取后续投入。</div>`
+  },
+  {
+    key: ["SAP", "ERP", "系统集成", "IBP", "上系统"],
+    title: "SAP/ERP 与供应链系统集成",
+    html: `
+      <p>ERP 是交易底座，供应链优化能力来自其上层的计划层集成。</p>
+      <ul>
+        <li><span class="tag">架构</span>ERP（交易）→ APS/IBP（计划优化）→ 控制塔（可视化）→ AI（智能决策）</li>
+        <li><span class="tag">主数据</span>SAP 物料主数据的 MRP 视图参数（安全库存、批量策略、计划日历）直接决定库存水位</li>
+        <li><span class="tag">实施</span>流程先行、系统固化：先优化流程再上系统，否则是「垃圾流程数字化」</li>
+        <li><span class="tag">演进</span>传统 S/4HANA 本地部署 → 云化 IBP（供应链云）→ 与 MES/WMS/TMS 全链路打通</li>
+      </ul>
+      <div class="actions"><b>建议动作：</b>ERP 上线后 6 个月内做一轮 MRP 参数专项优化，通常库存可再降 10% 以上。</div>`
+  },
+  {
+    key: ["风险", "断供", "中断", "韧性", "resilience"],
+    title: "供应链风险管理与韧性建设",
+    html: `
+      <p>后疫情时代，供应链竞争力从「极致效率」转向<span class="hl">效率与韧性的平衡</span>。</p>
+      <ul>
+        <li><span class="tag">识别</span>绘制供应链地图至二级供应商，识别单一来源、地缘集中、产能瓶颈节点</li>
+        <li><span class="tag">量化</span>风险敞口 = 中断概率 × 财务影响（营业利润损失 + 恢复成本）</li>
+        <li><span class="tag">缓释</span>多源采购、区域化备份产能、战略安全库存、与供应商签订产能预留协议</li>
+        <li><span class="tag">响应</span>建立供应链风险作战室机制与预案演练（Playbook）</li>
+      </ul>
+      <div class="actions"><b>建议动作：</b>对 Top 50 物料做断供影响分析（BOM 展开），识别出 3-5 个最脆弱节点优先处置。</div>`
+  },
+  {
+    key: ["供应链金融", "资金", "账期", "融资"],
+    title: "供应链金融",
+    html: `
+      <p>供应链金融通过<span class="hl">核心企业信用传导</span>，降低全链条融资成本，同时稳定供应关系。</p>
+      <ul>
+        <li><span class="tag">模式</span>应收账款融资（保理）、存货融资（仓单质押）、预付款融资、反向保理</li>
+        <li><span class="tag">价值</span>上游供应商融资成本可从 8%-12% 降至 4%-6%，缓解中小企业现金流压力</li>
+        <li><span class="tag">风控</span>贸易背景真实性核验（发票、物流单据、合同三流合一）是生命线</li>
+        <li><span class="tag">数字化</span>区块链+物联网（电子仓单）提升质物监管可信度</li>
+      </ul>
+      <div class="actions"><b>建议动作：</b>若为核心企业，可联合银行上线反向保理平台，延长账期同时降低供应商资金成本，实现双赢。</div>`
+  },
+  {
+    key: ["精益", "JIT", "浪费", "lean"],
+    title: "精益供应链（Lean / JIT）",
+    html: `
+      <p>精益的核心是消除七大浪费，JIT 追求<span class="hl">在需要的时候，按需要的量，生产需要的东西</span>。</p>
+      <ul>
+        <li><span class="tag">工具</span>看板拉动（Kanban）、节拍时间（Takt）、价值流图（VSM）、快速换模（SMED）</li>
+        <li><span class="tag">权衡</span>JIT 极度依赖供应稳定性——高波动环境下需与战略安全库存组合使用</li>
+        <li><span class="tag">落地</span>先 VSM 现状图识别浪费热点，选 1 条产线做精益试点，量化收益后推广</li>
+        <li><span class="tag">误区</span>精益 ≠ 零库存，而是<span class="hl">零浪费</span>——该有的缓冲要科学地设</li>
+      </ul>
+      <div class="actions"><b>建议动作：</b>用 VSM 绘制 1 条核心产品线的价值流，通常能发现 30%+ 的非增值时间。</div>`
+  },
+  {
+    key: ["KPI", "指标", "考核", "绩效", "看板"],
+    title: "供应链 KPI 体系",
+    html: `
+      <p>建议按<span class="hl">「客户体验 / 效率 / 成本 / 资产」</span>四层构建指标树，避免单指标优化损害整体。</p>
+      <ul>
+        <li><span class="tag">服务</span>完美订单率（POF）、准时足量交付（OTIF）、订单履约周期</li>
+        <li><span class="tag">效率</span>预测准确率、计划达成率、库存周转率 / DIO</li>
+        <li><span class="tag">成本</span>供应链总成本占营收比、单均物流成本、采购降本率</li>
+        <li><span class="tag">资产</span>现金周期（CCC = DIO + DSO - DPO）、库存结构健康度（呆滞占比）</li>
+      </ul>
+      <div class="formula">现金周期 CCC = 库存天数 DIO + 应收天数 DSO − 应付天数 DPO</div>
+      <div class="actions"><b>建议动作：</b>行业对标：制造业 CCC 领先水平 &lt; 45 天，库存周转 6-12 次/年（因行业而异）。</div>`
+  },
+  {
+    key: ["EOQ", "经济订货", "订货批量"],
+    title: "EOQ 经济订货批量",
+    html: `
+      <p>EOQ 平衡订货成本与持有成本，使年度总库存成本最小。</p>
+      <div class="formula">EOQ = √(2DS / H)</div>
+      <ul>
+        <li>D = 年需求量，S = 单次订货成本，H = 单件年持有成本</li>
+        <li>年订货次数 = D / EOQ；最优订货间隔 = 365 / 年订货次数</li>
+        <li>适用前提：需求稳定、无数量折扣。有折扣时需比较价格节省与持有成本增量</li>
+      </ul>
+      <div class="actions"><b>建议动作：</b>切换到「决策计算器」页签直接输入参数计算，或在这里输入「帮我算EOQ：年需求12000，订货成本350，持有成本12」。</div>`
+  },
+  {
+    key: ["安全库存", "safety stock", "缓冲"],
+    title: "安全库存设定",
+    html: `
+      <p>安全库存吸收需求与提前期的波动，是服务水平与库存成本之间的平衡杠杆。</p>
+      <div class="formula">SS = z × σ_d × √L　（需求波动主导）<br>SS = z × √(L×σ_d² + d̄²×σ_L²)　（双波动完整式）</div>
+      <ul>
+        <li>z 值：90%→1.28，95%→1.65，99%→2.33，99.9%→3.09</li>
+        <li>服务水平每提升一个台阶，安全库存约增加 40%，务必按 SKU 分类差异化设定</li>
+        <li>缩短提前期 L 是降低安全库存最有效的杠杆（√L 关系）</li>
+      </ul>
+      <div class="actions"><b>建议动作：</b>在「决策计算器」页签输入 σ 与 L 直接计算。</div>`
+  },
+  {
+    key: ["VMI", "供应商管理库存"],
+    title: "VMI 供应商管理库存",
+    html: `
+      <p>VMI 由供应商基于共享库存数据主动补货，是消除牛鞭效应的经典协作模式。</p>
+      <ul>
+        <li><span class="tag">机制</span>客户共享库存与消耗数据 → 供应商在 min/max 区间内自主补货</li>
+        <li><span class="tag">收益</span>客户库存通常降 <span class="hl">20%-30%</span>，缺货率下降，供应商获得稳定需求信号</li>
+        <li><span class="tag">前提</span>数据直连（EDI/API）、框架协议明确责任边界、双方高层支持</li>
+        <li><span class="tag">风险</span>供应商能力不足时反而放大波动，需先试点 1-2 个品类</li>
+      </ul>
+      <div class="actions"><b>建议动作：</b>选择需求稳定、双方信任度高的 A 类供应商先行试点。</div>`
+  },
+  {
+    key: ["绿色", "碳", "ESG", "可持续"],
+    title: "绿色与可持续供应链",
+    html: `
+      <p>在 CBAM（碳边境调节机制）与 ESG 披露趋势下，碳管理正成为供应链的<span class="hl">准入门槛</span>。</p>
+      <ul>
+        <li><span class="tag">核算</span>范围三（价值链）排放通常占企业总碳排的 70%+，供应链是主战场</li>
+        <li><span class="tag">重点</span>物流路径优化（运输方式切换）、包装减量化、供应商绿电改造</li>
+        <li><span class="tag">工具</span>产品碳足迹（PCF）核算 + 供应商 ESG 记分卡 + 碳数据平台</li>
+        <li><span class="tag">收益</span>满足出口合规 + 获取绿色订单 + 能耗成本下降</li>
+      </ul>
+      <div class="actions"><b>建议动作：</b>先做 Top 供应商碳排放摸底与热点分析，锁定 3 个高减排潜力环节。</div>`
+  }
+];
+
+/* ================= 聊天引擎 ================= */
+const chatLog = document.getElementById('chatLog');
+const chatInput = document.getElementById('chatInput');
+
+function addMsg(role, html, delay) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  div.innerHTML = `
+    <div class="avatar">${role === 'bot' ? '⚡' : '👤'}</div>
+    <div class="bubble">${html}</div>`;
+  if (delay) {
+    chatLog.appendChild(typingBubble());
+    setTimeout(() => {
+      chatLog.querySelector('.typing')?.parentElement?.remove();
+      chatLog.appendChild(div);
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }, delay);
+  } else {
+    chatLog.appendChild(div);
+  }
+  chatLog.scrollTop = chatLog.scrollHeight;
+}
+
+function typingBubble() {
+  const div = document.createElement('div');
+  div.className = 'msg bot';
+  div.innerHTML = `<div class="avatar">⚡</div><div class="bubble"><span class="typing"><i></i><i></i><i></i></span></div>`;
+  return div;
+}
+
+function answer(q) {
+  const s = q.toLowerCase();
+  // 计算意图：帮我算EOQ: D, S, H
+  const m = q.match(/EOQ[^0-9]*([\d.]+)[^0-9]+([\d.]+)[^0-9]+([\d.]+)/i);
+  if (m) {
+    const [D, S, H] = [+m[1], +m[2], +m[3]];
+    const eoq = Math.round(Math.sqrt(2 * D * S / H));
+    return `
+      <h3>EOQ 计算结果</h3>
+      <div class="formula">EOQ = √(2×${D}×${S} / ${H}) ≈ <span class="hl">${eoq.toLocaleString()} 件</span></div>
+      <ul>
+        <li>年订货次数 ≈ <span class="hl">${(D / eoq).toFixed(1)} 次</span></li>
+        <li>订货间隔 ≈ <span class="hl">${Math.round(365 / (D / eoq))} 天</span></li>
+      </ul>
+      <div class="actions"><b>提示：</b>更完整的参数分析请使用「决策计算器」页签。</div>`;
+  }
+  // 知识匹配
+  let best = null, bestScore = 0;
+  for (const item of KB) {
+    let score = 0;
+    for (const k of item.key) if (s.includes(k.toLowerCase())) score += k.length;
+    if (score > bestScore) { bestScore = score; best = item; }
+  }
+  if (best) return `<h3>${best.title}</h3>${best.html}`;
+  // 通用兜底
+  return `
+    <p>这个问题涉及多个方向，我可以从以下角度切入——您可以点击下方推荐话题，或换个关键词提问：</p>
+    <ul>
+      <li><span class="tag">库存</span>库存优化 / 安全库存 / 呆滞处置</li>
+      <li><span class="tag">计划</span>S&OP / 需求预测 / 牛鞭效应</li>
+      <li><span class="tag">采购</span>供应商评估 / 寻源策略 / 供应链金融</li>
+      <li><span class="tag">数字化</span>数字孪生 / SAP-ERP 集成 / KPI 体系</li>
+    </ul>`;
+}
+
+function send(text) {
+  const q = (text || chatInput.value).trim();
+  if (!q) return;
+  addMsg('user', q.replace(/</g, '&lt;'));
+  chatInput.value = '';
+  setTimeout(() => addMsg('bot', answer(q), 0), 400);
+  const t = typingBubble();
+  chatLog.appendChild(t); chatLog.scrollTop = chatLog.scrollHeight;
+  setTimeout(() => { t.remove(); }, 380);
+}
+// 修正：上面的 send 会同时插入typing和延迟消息，简化处理
+function sendFixed(text) {
+  const q = (text || chatInput.value).trim();
+  if (!q) return;
+  addMsg('user', q.replace(/</g, '&lt;'));
+  chatInput.value = '';
+  const t = typingBubble();
+  chatLog.appendChild(t); chatLog.scrollTop = chatLog.scrollHeight;
+  setTimeout(() => {
+    t.remove();
+    addMsg('bot', answer(q));
+  }, 700);
+}
+// 覆盖
+send = sendFixed;
+
+chatInput.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
+
+// 推荐话题
+const CHIPS = ["如何降低库存？", "什么是牛鞭效应？", "S&OP 怎么落地？", "供应商怎么评估？", "帮我算EOQ：年需求12000，订货成本350，持有成本12", "数字孪生是什么？", "供应链 KPI 体系", "安全库存怎么定？"];
+const chipsEl = document.getElementById('chips');
+CHIPS.forEach(c => {
+  const b = document.createElement('button');
+  b.className = 'chip'; b.textContent = c;
+  b.onclick = () => send(c);
+  chipsEl.appendChild(b);
+});
+
+// 欢迎消息
+addMsg('bot', `
+  <h3>您好，我是 ChainFlow 供应链优化智能体 ⚡</h3>
+  <p>我具备以下能力：</p>
+  <ul>
+    <li><span class="tag">知识</span>覆盖库存、计划、采购、物流、风控、数字化等 <span class="hl">16 个供应链核心知识域</span></li>
+    <li><span class="tag">计算</span>EOQ / 安全库存 / 再订货点 / 周转率 / 供应商评分等量化模型</li>
+    <li><span class="tag">诊断</span>结构化评估您的供应链现状，输出改进路线图</li>
+  </ul>
+  <p>试试下方推荐话题，或直接输入您的问题。</p>`);
+
+/* ================= 计算器 ================= */
+const fmt = n => Number(n).toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+function show(id, html) {
+  const el = document.getElementById(id);
+  el.innerHTML = html; el.style.display = 'block';
+}
+
+function calcEOQ() {
+  const D = +eoqD.value, S = +eoqS.value, H = +eoqH.value;
+  if (!D || !S || !H) return show('rEOQ', '⚠️ 请输入完整参数');
+  const q = Math.sqrt(2 * D * S / H);
+  const n = D / q;
+  show('rEOQ', `
+    <div><span class="num">${fmt(Math.round(q))}</span> 件/次</div>
+    <div class="sub">年订货次数 ≈ ${fmt(n.toFixed(1))} 次　·　订货间隔 ≈ ${Math.round(365 / n)} 天</div>
+    <div class="sub">年总成本（订货+持有）≈ ¥${fmt((n * S + q / 2 * H).toFixed(0))}</div>`);
+}
+
+function calcSS() {
+  const z = +ssZ.value, sd = +ssSd.value, L = +ssL.value;
+  if (!sd || !L) return show('rSS', '⚠️ 请输入完整参数');
+  const ss = z * sd * Math.sqrt(L);
+  show('rSS', `
+    <div><span class="num">${fmt(Math.ceil(ss))}</span> 件</div>
+    <div class="sub">SS = ${z} × ${sd} × √${L}（服务水平 ${(100 * (0.5 + 0.5 * (z === 1.28 ? 0.8997 : z === 1.65 ? 0.9505 : z === 2.33 ? 0.9901 : 0.999))).toFixed(1)}%）</div>
+    <div class="sub">💡 缩短提前期可按 √L 关系显著降低安全库存</div>`);
+}
+
+function calcROP() {
+  const d = +ropD.value, L = +ropL.value, ss = +ropSS.value;
+  if (!d || !L) return show('rROP', '⚠️ 请输入完整参数');
+  show('rROP', `
+    <div><span class="num">${fmt(d * L + (ss || 0))}</span> 件</div>
+    <div class="sub">ROP = ${d} × ${L} + ${ss || 0}（提前期需求 + 安全库存）</div>
+    <div class="sub">库存降至该水位即触发补货订单</div>`);
+}
+
+function calcTurn() {
+  const c = +ivC.value, i = +ivI.value;
+  if (!c || !i) return show('rIV', '⚠️ 请输入完整参数');
+  const t = c / i, dio = 365 / t;
+  let level = t >= 8 ? '优秀 🟢' : t >= 5 ? '良好 🟡' : '偏慢 🔴';
+  show('rIV', `
+    <div>周转率：<span class="num">${t.toFixed(2)}</span> 次/年　·　<span class="num">${Math.round(dio)}</span> 天</div>
+    <div class="sub">评估：${level}（制造业参考区间 5-12 次/年，因行业差异较大）</div>
+    <div class="sub">💡 库存每降低 10%，释放营运资金 ¥${fmt((i * 0.1).toFixed(1))} 万</div>`);
+}
+
+function calcSV() {
+  const q = +svQ.value, p = +svP.value, d = +svD.value, s = +svS.value;
+  const total = q * .3 + p * .25 + d * .25 + s * .2;
+  let grade = total >= 90 ? '战略级 🏆' : total >= 80 ? '优选级 ✅' : total >= 70 ? '合格级 🟡' : '淘汰/整改级 🔴';
+  show('rSV', `
+    <div>综合得分：<span class="num">${total.toFixed(1)}</span> / 100</div>
+    <div class="sub">分级：${grade}</div>
+    <div class="sub">质量 ${q}×30% + 价格 ${p}×25% + 交付 ${d}×25% + 服务 ${s}×20%</div>`);
+}
+
+function calcMA() {
+  const vals = maV.value.split(/[,，\s]+/).map(Number).filter(v => !isNaN(v));
+  const n = Math.min(+maN.value || 3, vals.length);
+  if (vals.length < 2) return show('rMA', '⚠️ 请输入至少 2 期历史数据');
+  const recent = vals.slice(-n);
+  const avg = recent.reduce((a, b) => a + b, 0) / recent.length;
+  const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+  const sd = Math.sqrt(vals.reduce((a, b) => a + (b - mean) ** 2, 0) / vals.length);
+  show('rMA', `
+    <div>下期预测：<span class="num">${avg.toFixed(0)}</span> 件</div>
+    <div class="sub">${n} 期移动平均（${recent.join(', ')}）</div>
+    <div class="sub">历史波动 σ ≈ ${sd.toFixed(1)}　·　变异系数 CV = ${(sd / mean * 100).toFixed(1)}%${sd / mean > 0.5 ? '（波动大，建议提高安全库存）' : '（需求相对稳定）'}</div>`);
+}
+
+/* ================= 诊断流程 ================= */
+const DIAG = [
+  { q: "您所在的行业是？", opts: ["制造业（离散）", "制造业（流程）", "零售/电商", "汽车/新能源", "医药/高值耗材"] },
+  { q: "当前最突出的痛点是？", opts: ["库存高、资金占用大", "交付不及时、客户投诉", "计划不准、频繁救火", "供应商交付/质量不稳定", "信息割裂、数据不通"] },
+  { q: "目前的计划方式更接近？", opts: ["Excel + 经验驱动", "有 ERP 但计划靠人调", "有 APS/IBP 等计划工具", "说不清 / 混合状态"] },
+  { q: "未来 12 个月最希望达成？", opts: ["降低库存 20%+", "提升交付履约率", "建立 S&OP 流程", "供应链数字化转型", "供应商体系升级"] }
+];
+let diagStep = 0, diagAns = [];
+
+function renderDiag() {
+  const area = document.getElementById('diagArea');
+  if (diagStep < DIAG.length) {
+    const d = DIAG[diagStep];
+    area.innerHTML = `
+      <div class="tool-card" style="max-width:560px;animation:none">
+        <h3><span class="ico">📋</span>问题 ${diagStep + 1} / ${DIAG.length}</h3>
+        <div class="desc">${d.q}</div>
+        ${d.opts.map((o, i) => `<button style="display:block;width:100%;text-align:left;margin-bottom:8px;background:var(--bg2);color:var(--text);border:1px solid var(--border)" onclick="pickDiag(${i})">${o}</button>`).join('')}
+      </div>`;
+  } else {
+    area.innerHTML = genDiagReport();
+  }
+}
+
+function pickDiag(i) {
+  diagAns.push(DIAG[diagStep].opts[i]);
+  diagStep++;
+  renderDiag();
+}
+
+function genDiagReport() {
+  const [ind, pain, plan, goal] = diagAns;
+  const recs = [];
+  if (pain.includes("库存")) recs.push(["库存优化专项", "全 SKU ABC-XYZ 分层 → 重算安全库存与补货参数 → 建立呆滞（E&O）月度处置机制。行业经验：3-6 个月释放 15%-25% 库存资金。"]);
+  if (pain.includes("交付")) recs.push(["交付履约提升", "拆解 OTIF 损失根因（预测/产能/物流占比）→ 对 Top 缺口 SKU 设差异化服务水平 → 建立周度交付评审。目标：OTIF 提升 5-10pp。"]);
+  if (pain.includes("计划")) recs.push(["需求计划改进", "建立预测准确率（MAPE/Bias）基线看板 → 分层预测（大石头人工 + 长尾算法）→ 预测责任落实到销售与计划双角色。"]);
+  if (pain.includes("供应商")) recs.push(["供应商体系升级", "支出分析摸底 → Top 20 供应商季度记分卡（质量30/价格25/交付25/服务20）→ 瓶颈物料双源化。"]);
+  if (pain.includes("信息")) recs.push(["数据底座建设", "主数据治理（物料/供应商/客户）先行 → 建设供应链控制塔（可视化+预警）→ 再叠加预测与仿真优化能力。"]);
+  if (!recs.length) recs.push(["综合诊断", "建议从库存与计划两个高杠杆领域切入，快速形成可见收益。"]);
+  if (goal.includes("S&OP")) recs.push(["S&OP 落地路径", "选 1 个品类试点月度节奏（需求评审→供应评审→预平衡→决策会），3 个月跑通后横向推广至全品类。"]);
+  if (goal.includes("数字化")) recs.push(["数字化转型路径", "避免大平台陷阱：先建单一数据源 + 控制塔，选 1 个高价值场景（断供预警/库存部署优化）6-8 周出 MVP，用业务价值驱动后续投入。"]);
+  if (goal.includes("库存")) recs.push(["库存目标拆解", "20% 降库存目标拆解：参数优化贡献 ~8%、呆滞处置 ~7%、网络与批量策略 ~5%。分季度设置里程碑并纳入采购/计划 KPI。"]);
+
+  return `
+    <div class="tool-card" style="max-width:640px;animation:none">
+      <h3><span class="ico">📊</span>诊断报告：${ind}</h3>
+      <div class="desc">痛点：${pain}　·　现状：${plan}　·　目标：${goal}</div>
+      ${recs.map(([t, c], i) => `
+        <div style="background:var(--bg2);border:1px solid var(--border);border-left:3px solid var(--cyan);border-radius:7px;padding:12px 14px;margin-bottom:10px">
+          <div style="font-size:13.5px;color:var(--cyan);font-weight:600;margin-bottom:4px">${i + 1}. ${t}</div>
+          <div style="font-size:12.5px;color:var(--text2);line-height:1.7">${c}</div>
+        </div>`).join('')}
+      <div style="font-size:12.5px;color:var(--amber);margin-top:8px">💡 建议实施顺序：先做快速见效项（参数优化/看板），再启动结构性项目（流程/系统）。</div>
+      <button style="margin-top:14px" onclick="diagStep=0;diagAns=[];renderDiag()">重新诊断</button>
+    </div>`;
+}
+renderDiag();
+
+/* ================= Tab 切换 ================= */
+document.querySelectorAll('nav button').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('page-' + btn.dataset.page).classList.add('active');
+  };
+});
+</script>
+</body>
+</html>
